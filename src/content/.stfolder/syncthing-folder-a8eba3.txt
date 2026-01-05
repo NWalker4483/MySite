@@ -1,0 +1,5 @@
+# This directory is a Syncthing folder marker.
+# Do not delete.
+
+folderID: aszwr-xuvqh
+created: 2025-01-26T09:45:37-05:00
