@@ -1,99 +1,143 @@
 <template>
-  <section>
-    <div class="glass-panel blog-post">
-      <MarkdownRenderer :content="content" />
+  <section class="container">
+    <router-link to="/blog" class="back-link">&larr; Back to Blog</router-link>
+    <div v-if="post" class="glass-panel blog-post">
+      <header class="post-header">
+        <h1 class="post-title">{{ post.title }}</h1>
+        <div v-if="post.date" class="post-meta">
+          <span>Published on {{ formatDate(post.date) }}</span>
+        </div>
+      </header>
+
+      <div v-if="post.image" class="featured-image-wrapper">
+        <img :src="post.image" :alt="post.title" class="featured-image" />
+      </div>
+
+      <MarkdownRenderer :content="post.content" />
+    </div>
+
+    <div v-else-if="loading" class="glass-panel loading">
+      Loading post...
+    </div>
+
+    <div v-else class="glass-panel error">
+      <h2>Post Not Found</h2>
+      <p>Sorry, the post you are looking for does not exist or could not be loaded.</p>
     </div>
   </section>
 </template>
 
 <script setup>
-import { ref, onMounted } from "vue";
+import { ref, onMounted, watch } from "vue";
 import { useRoute } from "vue-router";
 import MarkdownRenderer from "../components/MarkdownRenderer.vue";
-import { loadMarkdownContent } from "../utils/markdown";
+import { cmsService } from "../services/cms";
 
 const route = useRoute();
-const content = ref("");
+const post = ref(null);
+const loading = ref(true);
 
-onMounted(async () => {
-  content.value = await loadMarkdownContent("blog", route.params.slug);
+const formatDate = (dateStr) => {
+  if (!dateStr) return '';
+  const date = new Date(dateStr);
+  return date.toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric'
+  });
+};
+
+const fetchPost = async (slug) => {
+  loading.value = true;
+  try {
+    const data = await cmsService.getPostBySlug(slug);
+    if (data) {
+      post.value = {
+        title: data.title?.rendered || '',
+        content: data.content?.rendered || '',
+        date: data.date,
+        image: data._embedded?.['wp:featuredmedia']?.[0]?.source_url || null
+      };
+    } else {
+      post.value = null;
+    }
+  } catch (error) {
+    console.error('Error loading blog post:', error);
+    post.value = null;
+  } finally {
+    loading.value = false;
+  }
+};
+
+onMounted(() => fetchPost(route.params.slug));
+watch(() => route.params.slug, (newSlug) => {
+  if (newSlug) fetchPost(newSlug);
 });
 </script>
 
-<style>
-/* Component-specific styles */
-.blog-post {
-  padding: 2rem;
-}
-
-/* Style markdown content */
-.blog-post :deep(h1) {
-  color: var(--primary-color);
-  font-size: 2.5rem;
-  margin-bottom: 2rem;
-}
-
-.blog-post :deep(h2) {
-  color: var(--primary-color);
-  font-size: 2rem;
-  margin: 2rem 0 1rem;
-}
-
-.blog-post :deep(h3) {
-  color: var(--primary-color);
-  font-size: 1.5rem;
-  margin: 1.5rem 0 1rem;
-}
-
-.blog-post :deep(p) {
-  margin: 1rem 0;
-  line-height: 1.8;
-}
-
-.blog-post :deep(a) {
-  color: var(--primary-color);
+<style scoped>
+.back-link {
+  display: inline-block;
+  margin-bottom: 1.5rem;
+  color: var(--primary-lighter, #7ff5db);
+  font-size: 1.1rem;
   text-decoration: none;
-  transition: opacity var(--transition-speed);
+  transition: transform 0.2s ease;
 }
 
-.blog-post :deep(a:hover) {
-  opacity: 0.8;
+.back-link:hover {
+  transform: translateX(-5px);
 }
 
-.blog-post :deep(code) {
-  background: rgba(0, 0, 0, 0.2);
-  padding: 0.2em 0.4em;
-  border-radius: 3px;
-  font-size: 0.9em;
+.blog-post {
+  padding: 3rem;
+  max-width: 900px;
+  margin: 0 auto;
 }
 
-.blog-post :deep(pre code) {
-  display: block;
-  padding: 1rem;
-  overflow-x: auto;
+.post-header {
+  margin-bottom: 2rem;
+  text-align: center;
 }
 
-.blog-post :deep(blockquote) {
-  border-left: 4px solid var(--primary-color);
-  margin: 1.5rem 0;
-  padding-left: 1rem;
-  color: rgba(255, 255, 255, 0.8);
+.post-title {
+  font-size: 3rem;
+  color: var(--text-primary);
+  margin-bottom: 0.5rem;
+  line-height: 1.2;
 }
 
-.blog-post :deep(ul),
-.blog-post :deep(ol) {
-  margin: 1rem 0;
-  padding-left: 2rem;
+.post-meta {
+  color: var(--text-muted);
+  font-size: 1rem;
 }
 
-.blog-post :deep(li) {
-  margin: 0.5rem 0;
+.featured-image-wrapper {
+  margin-bottom: 2.5rem;
+  text-align: center;
 }
 
-.blog-post :deep(img) {
-  max-width: 100%;
-  height: auto;
-  border-radius: var(--border-radius);
-  margin: 1.5rem 0;
+.featured-image {
+  width: 100%;
+  max-height: 450px;
+  object-fit: cover;
+  border-radius: var(--border-radius, 16px);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
+}
+
+.loading, .error {
+  text-align: center;
+  padding: 3rem;
+  color: var(--text-primary);
+}
+
+@media (max-width: 768px) {
+  .blog-post {
+    padding: 1.5rem;
+  }
+
+  .post-title {
+    font-size: 2rem;
+  }
 }
 </style>

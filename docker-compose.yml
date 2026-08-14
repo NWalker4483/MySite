@@ -1,0 +1,50 @@
+services:
+  # Frontend with Nginx Reverse Proxy
+  frontend:
+    build:
+      context: .
+      args:
+        VITE_WORDPRESS_API_URL: /wp-json/wp/v2
+    ports:
+      - "3000:80"
+    depends_on:
+      - wordpress
+
+  # WordPress Backend
+  db:
+    image: mariadb:10.6
+    restart: always
+    environment:
+      MYSQL_DATABASE: wordpress
+      MYSQL_USER: wordpress
+      MYSQL_PASSWORD: password_change_me
+      MYSQL_RANDOM_ROOT_PASSWORD: 'yes'
+    volumes:
+      - db_data:/var/lib/mysql
+
+  wordpress:
+    image: wordpress:latest
+    restart: always
+    ports:
+      - "8001:80"
+    environment:
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: password_change_me
+      WORDPRESS_DB_NAME: wordpress
+      WORDPRESS_CONFIG_EXTRA: |
+        define('WP_HOME', (isset($$_SERVER['HTTP_X_FORWARDED_PROTO']) && $$_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https' ? 'https://' : 'http://') . ($$_SERVER['HTTP_HOST'] ?? 'localhost:3000'));
+        define('WP_SITEURL', (isset($$_SERVER['HTTP_X_FORWARDED_PROTO']) && $$_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https' ? 'https://' : 'http://') . ($$_SERVER['HTTP_HOST'] ?? 'localhost:3000'));
+    volumes:
+      - wp_data:/var/www/html
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: always
+    command: tunnel --protocol http2 run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
+
+volumes:
+  db_data:
+  wp_data:

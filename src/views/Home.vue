@@ -29,18 +29,18 @@
       <div class="grid grid-4">
         <router-link 
           v-for="project in projects" 
-          :key="project.path"
-          :to="`/projects/${project.path.match(/([^/]+)\.md$/)[1]}`"
+          :key="project.id"
+          :to="`/projects/${project.slug}`"
           class="glass-panel project-card"
         >
           <img
-            :src="project.frontmatter.image?.replace('/src/', '') || `/api/placeholder/300/150?random=${project.id}`"
-            :alt="project.frontmatter.title"
+            :src="project.image"
+            :alt="project.title"
             class="project-image"
           />
           <div class="project-content">
-            <h3>{{ project.frontmatter.title }}</h3>
-            <p>{{ project.frontmatter.description }}</p>
+            <h3>{{ project.title }}</h3>
+            <p>{{ project.description }}</p>
           </div>
         </router-link>
       </div>
@@ -62,47 +62,26 @@
 </template>
 
 <script>
+import { cmsService } from '../services/cms';
+
 export default {
   data() {
     return {
-      projects: [
-        {
-          id: 1,
-          path: 'ai-research-platform.md',
-          frontmatter: {
-            title: "AI Research Platform",
-            description: "A platform for conducting and analyzing machine learning experiments",
-            image: "/api/placeholder/300/150"
-          }
-        },
-        {
-          id: 2,
-          path: 'neural-viz.md',
-          frontmatter: {
-            title: "Neural Network Visualizer",
-            description: "Interactive visualization tool for understanding deep learning architectures",
-            image: "/api/placeholder/300/150"
-          }
-        },
-        {
-          id: 3,
-          path: 'data-dashboard.md',
-          frontmatter: {
-            title: "Data Analysis Dashboard",
-            description: "Real-time analytics dashboard for big data processing",
-            image: "/api/placeholder/300/150"
-          }
-        },
-        {
-          id: 4,
-          path: 'ml-library.md',
-          frontmatter: {
-            title: "Machine Learning Library",
-            description: "Custom ML library with optimized implementations of popular algorithms",
-            image: "/api/placeholder/300/150"
-          }
-        }
-      ]
+      projects: []
+    }
+  },
+  async created() {
+    try {
+      const data = await cmsService.getProjects();
+      this.projects = data.map(p => ({
+        id: p.id,
+        slug: p.slug,
+        title: p.title?.rendered || '',
+        description: p.excerpt?.rendered?.replace(/<[^>]+>/g, '').trim() || '',
+        image: p._embedded?.['wp:featuredmedia']?.[0]?.source_url || '/src/assets/watergun.png'
+      }));
+    } catch (err) {
+      console.error('Error loading projects in Home:', err);
     }
   }
 }

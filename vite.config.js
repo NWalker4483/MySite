@@ -26,7 +26,7 @@ export default defineConfig({
     }
   },
   build: {
-    outDir: '/var/www/nilewalker.com',
+    outDir: 'dist',
     emptyOutDir: true
   }
 })

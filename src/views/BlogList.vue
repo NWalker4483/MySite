@@ -4,21 +4,20 @@
     <div class="grid grid-4">
       <router-link 
         v-for="post in posts" 
-        :key="post.path"
-        :to="`/blog/${post.path.match(/([^/]+)\.md$/)[1]}`"
+        :key="post.id"
+        :to="`/blog/${post.slug}`"
         class="glass-panel blog-card"
       >
         <img
-          :src="post.frontmatter.image?.replace('/src/', '') || `https://picsum.photos/300/150?random=${post.id}`"
-          :alt="post.frontmatter.title"
+          :src="post.image"
+          :alt="post.title"
           class="blog-image"
         />
         <div class="blog-content">
-          <h3>{{ post.frontmatter.title }}</h3>
-          <p>{{ post.frontmatter.description }}</p>
+          <h3>{{ post.title }}</h3>
+          <p>{{ post.description }}</p>
           <div class="blog-meta">
-            <span v-if="post.frontmatter.date" class="date">{{ formatDate(post.frontmatter.date) }}</span>
-            <span v-if="post.frontmatter.readTime" class="read-time">{{ post.frontmatter.readTime }} min read</span>
+            <span v-if="post.date" class="date">{{ formatDate(post.date) }}</span>
           </div>
         </div>
       </router-link>
@@ -27,6 +26,8 @@
 </template>
 
 <script>
+import { cmsService } from '../services/cms';
+
 export default {
   data() {
     return {
@@ -48,45 +49,17 @@ export default {
 
   async created() {
     try {
-      // Import all markdown files from the blog directory
-      const blogFiles = import.meta.glob('@/content/blog/*.md', { 
-        eager: true,
-        as: 'raw'
-      })
-
-      // Transform the imported files into blog entries
-      const blogEntries = Object.entries(blogFiles).map(([path, rawContent], index) => {
-        // Extract frontmatter between --- markers
-        const frontmatterMatch = rawContent.match(/^---\n([\s\S]*?)\n---/)
-        let frontmatter = {}
-        
-        if (frontmatterMatch) {
-          const frontmatterText = frontmatterMatch[1]
-          frontmatterText.split('\n').forEach(line => {
-            const colonIndex = line.indexOf(':')
-            if (colonIndex !== -1) {
-              const key = line.slice(0, colonIndex).trim()
-              const value = line.slice(colonIndex + 1).trim()
-              frontmatter[key] = value
-            }
-          })
-        }
-        
-        return {
-          id: index + 1,
-          path,
-          frontmatter
-        }
-      })
-
-      // Sort by date if available, then by title
-      this.posts = blogEntries.sort((a, b) => {
-        const dateA = new Date(a.frontmatter.date || 0)
-        const dateB = new Date(b.frontmatter.date || 0)
-        return dateB - dateA || (a.frontmatter.title || '').localeCompare(b.frontmatter.title || '')
-      })
+      const data = await cmsService.getPosts();
+      this.posts = data.map(p => ({
+        id: p.id,
+        slug: p.slug,
+        title: p.title?.rendered || '',
+        description: p.excerpt?.rendered?.replace(/<[^>]+>/g, '').trim() || '',
+        date: p.date,
+        image: p._embedded?.['wp:featuredmedia']?.[0]?.source_url || '/src/assets/watergun.png'
+      }));
     } catch (error) {
-      console.error('Error loading blog posts:', error)
+      console.error('Error loading blog posts:', error);
     }
   }
 }
@@ -166,7 +139,7 @@ export default {
   font-size: 0.9rem;
 }
 
-.date, .read-time {
+.date {
   display: flex;
   align-items: center;
   gap: 0.5rem;

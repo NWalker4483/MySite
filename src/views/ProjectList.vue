@@ -4,18 +4,18 @@
     <div class="grid grid-4">
       <router-link 
         v-for="project in projects" 
-        :key="project.path"
-        :to="`/projects/${project.path.match(/([^/]+)\.md$/)[1]}`"
+        :key="project.id"
+        :to="`/projects/${project.slug}`"
         class="glass-panel project-card"
       >
         <img
-          :src="project.frontmatter.image?.replace('/src/', '') || `https://picsum.photos/300/150?random=${project.id}`"
-          :alt="project.frontmatter.title"
+          :src="project.image"
+          :alt="project.title"
           class="project-image"
         />
         <div class="project-content">
-          <h3>{{ project.frontmatter.title }}</h3>
-          <p>{{ project.frontmatter.description }}</p>
+          <h3>{{ project.title }}</h3>
+          <p>{{ project.description }}</p>
         </div>
       </router-link>
     </div>
@@ -23,6 +23,8 @@
 </template>
 
 <script>
+import { cmsService } from '../services/cms';
+
 export default {
   data() {
     return {
@@ -32,45 +34,16 @@ export default {
 
   async created() {
     try {
-      // Import all markdown files from the projects directory
-      const projectFiles = import.meta.glob('@/content/projects/*.md', { 
-        eager: true,
-        as: 'raw'
-      })
-
-      // Transform the imported files into project entries
-      const projectEntries = Object.entries(projectFiles).map(([path, rawContent], index) => {
-        // Extract frontmatter between --- markers
-        const frontmatterMatch = rawContent.match(/^---\n([\s\S]*?)\n---/)
-        let frontmatter = {}
-        
-        if (frontmatterMatch) {
-          const frontmatterText = frontmatterMatch[1]
-          frontmatterText.split('\n').forEach(line => {
-            const colonIndex = line.indexOf(':')
-            if (colonIndex !== -1) {
-              const key = line.slice(0, colonIndex).trim()
-              const value = line.slice(colonIndex + 1).trim()
-              frontmatter[key] = value
-            }
-          })
-        }
-        
-        return {
-          id: index + 1,
-          path,
-          frontmatter
-        }
-      })
-
-      // Sort by order if available, then by title
-      this.projects = projectEntries.sort((a, b) => {
-        const orderA = parseInt(a.frontmatter.order) || 0
-        const orderB = parseInt(b.frontmatter.order) || 0
-        return orderA - orderB || (a.frontmatter.title || '').localeCompare(b.frontmatter.title || '')
-      })
+      const data = await cmsService.getProjects();
+      this.projects = data.map(p => ({
+        id: p.id,
+        slug: p.slug,
+        title: p.title?.rendered || '',
+        description: p.excerpt?.rendered?.replace(/<[^>]+>/g, '').trim() || '',
+        image: p._embedded?.['wp:featuredmedia']?.[0]?.source_url || '/src/assets/watergun.png'
+      }));
     } catch (error) {
-      console.error('Error loading projects:', error)
+      console.error('Error loading projects:', error);
     }
   }
 }

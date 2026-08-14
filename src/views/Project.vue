@@ -1,99 +1,132 @@
 <template>
-  <section>
-    <div class="glass-panel project-content">
-      <MarkdownRenderer :content="content" />
+  <section class="container">
+    <router-link to="/projects" class="back-link">&larr; Back to Projects</router-link>
+    <div v-if="project" class="glass-panel project-detail">
+      <header class="project-header">
+        <h1 class="project-title">{{ project.title }}</h1>
+        <p v-if="project.excerpt" class="project-excerpt">{{ project.excerpt }}</p>
+      </header>
+
+      <div v-if="project.image" class="featured-image-wrapper">
+        <img :src="project.image" :alt="project.title" class="featured-image" />
+      </div>
+
+      <MarkdownRenderer :content="project.content" />
+    </div>
+
+    <div v-else-if="loading" class="glass-panel loading">
+      Loading project...
+    </div>
+
+    <div v-else class="glass-panel error">
+      <h2>Project Not Found</h2>
+      <p>Sorry, the project you are looking for does not exist or could not be loaded.</p>
     </div>
   </section>
 </template>
 
 <script setup>
-import { ref, onMounted } from "vue";
+import { ref, onMounted, watch } from "vue";
 import { useRoute } from "vue-router";
 import MarkdownRenderer from "../components/MarkdownRenderer.vue";
-import { loadMarkdownContent } from "../utils/markdown";
+import { cmsService } from "../services/cms";
 
 const route = useRoute();
-const content = ref("");
+const project = ref(null);
+const loading = ref(true);
 
-onMounted(async () => {
-  content.value = await loadMarkdownContent("projects", route.params.slug);
+const fetchProject = async (slug) => {
+  loading.value = true;
+  try {
+    const data = await cmsService.getProjectBySlug(slug);
+    if (data) {
+      project.value = {
+        title: data.title?.rendered || '',
+        excerpt: data.excerpt?.rendered?.replace(/<[^>]+>/g, '').trim() || '',
+        content: data.content?.rendered || '',
+        image: data._embedded?.['wp:featuredmedia']?.[0]?.source_url || null
+      };
+    } else {
+      project.value = null;
+    }
+  } catch (error) {
+    console.error('Error loading project:', error);
+    project.value = null;
+  } finally {
+    loading.value = false;
+  }
+};
+
+onMounted(() => fetchProject(route.params.slug));
+watch(() => route.params.slug, (newSlug) => {
+  if (newSlug) fetchProject(newSlug);
 });
 </script>
 
-<style>
-/* Component-specific styles */
-.project-content {
-  padding: 2rem;
-}
-
-/* Style markdown content - keeping consistent with blog post styling */
-.project-content :deep(h1) {
-  color: var(--primary-base);
-  font-size: 2.5rem;
-  margin-bottom: 2rem;
-}
-
-.project-content :deep(h2) {
-  color: var(--primary-base);
-  font-size: 2rem;
-  margin: 2rem 0 1rem;
-}
-
-.project-content :deep(h3) {
-  color: var(--primary-base);
-  font-size: 1.5rem;
-  margin: 1.5rem 0 1rem;
-}
-
-.project-content :deep(p) {
-  margin: 1rem 0;
-  line-height: 1.8;
-}
-
-.project-content :deep(a) {
-  color: var(--primary-base);
+<style scoped>
+.back-link {
+  display: inline-block;
+  margin-bottom: 1.5rem;
+  color: var(--primary-lighter, #7ff5db);
+  font-size: 1.1rem;
   text-decoration: none;
-  transition: opacity var(--transition-speed);
+  transition: transform 0.2s ease;
 }
 
-.project-content :deep(a:hover) {
-  opacity: 0.8;
+.back-link:hover {
+  transform: translateX(-5px);
 }
 
-.project-content :deep(code) {
-  background: var(--bg-glass);
-  padding: 0.2em 0.4em;
-  border-radius: 3px;
-  font-size: 0.9em;
+.project-detail {
+  padding: 3rem;
+  max-width: 900px;
+  margin: 0 auto;
 }
 
-.project-content :deep(pre code) {
-  display: block;
-  padding: 1rem;
-  overflow-x: auto;
+.project-header {
+  margin-bottom: 2rem;
+  text-align: center;
 }
 
-.project-content :deep(blockquote) {
-  border-left: 4px solid var(--primary-base);
-  margin: 1.5rem 0;
-  padding-left: 1rem;
+.project-title {
+  font-size: 3rem;
+  color: var(--text-primary);
+  margin-bottom: 0.5rem;
+  line-height: 1.2;
+}
+
+.project-excerpt {
   color: var(--text-secondary);
+  font-size: 1.2rem;
+  margin-top: 0.5rem;
 }
 
-.project-content :deep(ul),
-.project-content :deep(ol) {
-  margin: 1rem 0;
-  padding-left: 2rem;
+.featured-image-wrapper {
+  margin-bottom: 2.5rem;
+  text-align: center;
 }
 
-.project-content :deep(li) {
-  margin: 0.5rem 0;
+.featured-image {
+  width: 100%;
+  max-height: 450px;
+  object-fit: cover;
+  border-radius: var(--border-radius, 16px);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
 }
 
-.project-content :deep(img) {
-  max-width: 100%;
-  height: auto;
-  border-radius: var(--border-radius);
-  margin: 1.5rem 0;
+.loading, .error {
+  text-align: center;
+  padding: 3rem;
+  color: var(--text-primary);
+}
+
+@media (max-width: 768px) {
+  .project-detail {
+    padding: 1.5rem;
+  }
+
+  .project-title {
+    font-size: 2rem;
+  }
 }
 </style>

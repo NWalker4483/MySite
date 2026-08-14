@@ -1,22 +1,21 @@
+import { cmsService } from '../services/cms';
+
 export async function loadMarkdownContent(type, slug) {
   try {
-    const files = import.meta.glob('/src/content/**/*.md', { 
-      eager: true,
-      as: 'raw'
-    });
-    
-    const filePath = `/src/content/${type}/${slug}.md`;
-    const content = files[filePath];
-    
-    if (!content) {
-      throw new Error(`File not found: ${filePath}`);
+    let item = null;
+    if (type === 'projects' || type === 'project') {
+      item = await cmsService.getProjectBySlug(slug);
+    } else {
+      item = await cmsService.getPostBySlug(slug);
     }
 
-    // Remove frontmatter
-    const contentWithoutFrontmatter = content.replace(/^---[\s\S]*?---/, '').trim();
-    return contentWithoutFrontmatter;
+    if (!item || !item.content) {
+      throw new Error(`${type} content not found for slug: ${slug}`);
+    }
+
+    return item.content.rendered;
   } catch (error) {
     console.error(`Error loading ${type} content:`, error);
-    return "# Error\nFailed to load content.";
+    return "<h1>Content Not Found</h1><p>The requested content could not be loaded.</p>";
   }
 }
